@@ -1,0 +1,8 @@
+{"step": 0, "event": "start", "task": "用 http_get 抓取 https://example.com 的首頁", "mode": "offline_simulation", "max_steps": 6, "timeout": 10, "model_timeout": 60, "read_root": "data", "allowed_hosts": ["example.com", "example.org"], "dry_run": false, "allow_repeat": false}
+{"step": 1, "event": "model_request", "method": "POST", "path": "/v1/chat/completions", "message_count": 1, "tool_schemas": ["http_get", "read_file"]}
+{"step": 1, "event": "model_response", "status_code": 200, "finish_reason": "tool_calls", "tool_count": 1, "has_content": false}
+{"step": 1, "event": "tool_proposed", "name": "http_get", "arguments": "{\"url\":\"https://example.com\"}", "tool_call_id": "demo_call_1"}
+{"step": 1, "event": "tool_result", "tool_call_id": "demo_call_1", "name": "http_get", "result": {"ok": true, "tool": "http_get", "result": {"status_code": 200, "body_summary": "<!doctype html><html><head><title>Example Domain</title></head>", "simulated": true}}, "message_count": 3}
+{"step": 2, "event": "model_request", "method": "POST", "path": "/v1/chat/completions", "message_count": 3, "tool_schemas": ["http_get", "read_file"]}
+{"step": 2, "event": "model_response", "status_code": 200, "finish_reason": "stop", "tool_count": 0, "has_content": true}
+{"step": 2, "event": "stop", "reason": "no_tool_calls", "message_count": 3, "final": "[模擬回答] 已透過 http_get 取得示範頁面資訊。"}
