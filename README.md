@@ -6,7 +6,14 @@
 
 ## 1. 安裝與啟動（Windows PowerShell）
 
-需要 Python 3.12 以上，以及 `requests`。若沿用課堂先前建立的 MSYS2 虛擬環境，可直接使用 `..\backend-venv\bin\python.exe`；不必重建。
+### 模型設定
+
+本專題使用 NVIDIA 提供的 Chat Completions API。
+
+- Week 1～4：`minimaxai/minimax-m3.1-flash`
+- Week 5～6 期末整合：`nvidia/nemotron-3.5-lightning-30b-a3b`
+
+期末整合初期使用 MiniMax 時，模型 API 持續發生 `ReadTimeout`。經過基本 API 測試與更換模型後，確認 Nemotron 可以正常回傳 HTTP 200，並成功完成完整的 Agent Runtime 工具呼叫流程。
 
 ```powershell
 cd C:\Users\user\115-backend
@@ -33,7 +40,7 @@ $env:NVIDIA_API_KEY.StartsWith('nvapi-')
 ### A. 老師可以直接執行的整合範例
 
 ```powershell
-..\backend-venv\bin\python.exe .\harness.py "先用 read_file 讀取 missing_notes.txt；如果找不到檔案，就用 http_get 取得 https://example.com，最後說明兩次工具結果。" --trace traces/verified_recovery.jsonl
+..\backend-venv\bin\python.exe .\harness.py "First use read_file to read missing_notes.txt. If the file is missing, use http_get to fetch https://example.com. Then explain the results of both tools." --model-timeout 90 --trace traces/verified_nemotron.jsonl
 ```
 
 預期過程：`read_file` 產生 `file_not_found` → 錯誤以 `role: "tool"` 回填 → 模型呼叫 `http_get` → 得到 HTTP 狀態碼與網頁前 120 個字元 → 模型產生最後回覆。模型每次決策不完全固定，**請以實際輸出與 trace 為準**。
@@ -170,7 +177,31 @@ Trace 不記錄 Authorization Header，也不寫完整對話歷史；`read_file`
 - 單元測試：`tests/test_harness.py`（讀檔成功、路徑限制、參數錯誤、錯誤回填、重複呼叫、dry-run、步數上限等）。
 - 測試輸出：`tests/test_results.txt`。本次本機執行 **14 項測試均通過**。
 - 離線範例：`traces/demo_success.jsonl`、`demo_before_guard.jsonl`、`demo_after_guard.jsonl`、`demo_dry_run.jsonl`、`demo_max_steps.jsonl`。
-- **實際模型執行紀錄：** 需在有 API Key 的電腦上執行前面的指令產生 `traces/verified_recovery.jsonl`、`traces/verified_success.jsonl`，先確認內容再上傳。不能拿 demo 紀錄假裝成真實模型結果。
+### 真實 NVIDIA API 整合測試
+
+已使用 `nvidia/nemotron-3.5-lightning-30b-a3b` 完成真實模型整合測試，執行紀錄為 `traces/verified_nemotron.jsonl`。
+
+實際執行結果：
+
+```text
+step 1 model status: 200  tool_calls: 1
+step 1 tool_call read_file ok False messages 1 -> 3
+  error: file_not_found
+
+step 2 model status: 200  tool_calls: 1
+step 2 tool_call http_get ok True messages 3 -> 5
+
+step 3 model status: 200  tool_calls: 0
+stop: no_tool_calls
+```
+
+**測試分析：**
+
+第一次工具呼叫嘗試讀取不存在的 `missing_notes.txt`，程式回傳 `file_not_found`。模型取得錯誤資訊後，第二次呼叫 `http_get`，成功抓取 `https://example.com`，取得 HTTP 200 與網頁內容摘要。
+
+第三次模型呼叫沒有產生新的 `tool_calls`，因此 Agent 正常停止並輸出最終回答。
+
+此測試證明 Agent Runtime 可以完成工具呼叫、錯誤處理、結果回填與多輪執行。實際執行紀錄與離線模擬紀錄分開保存，方便驗收。
 
 本機測試指令：
 
@@ -179,6 +210,7 @@ Trace 不記錄 Authorization Header，也不寫完整對話歷史；`read_file`
 ```
 
 GitHub 儲存庫應包含：既有的 Week 1～4 檔案、`harness.py`、`requirements.txt`、`.gitignore`、`data/notes.txt`、`tests/test_harness.py`、`tests/test_results.txt`、`traces/` 的示範與實際執行紀錄、這份 `README.md`。請勿上傳 `.env`、虛擬環境、API Key 或個人資料。
+期末整合已使用 Nemotron 模型完成驗證，成功執行的 trace 為 `traces/verified_nemotron.jsonl`。此檔案需經過敏感資訊檢查後上傳 GitHub，供老師確認真實模型呼叫、工具執行、錯誤回填及正常停止的完整流程。
 
 ### 已知限制
 
